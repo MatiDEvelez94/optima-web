@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rol · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="contenedor" style="padding-top:40px;padding-bottom:40px">
+  <h1 class="centro">Rol</h1><p class="centro" style="color:var(--azul);margin-bottom:24px">Elige según tu objetivo</p>
+  <div class="roles">
+    <a class="rol" href="registro-salon.html"><img src="assets/images/salon.jpg" alt=""><div class="texto"><b>Quiero inscribir mi salón</b><span>Siguiente ›</span></div></a>
+    <a class="rol" href="registro-trabajador.html"><img src="assets/images/trabajo.jpg" alt=""><div class="texto"><b>Quiero buscar trabajo</b><span>Siguiente ›</span></div></a>
+  </div>
+  <p class="centro" style="margin-top:28px"><a class="enlace" href="index.html">‹ Volver</a></p>
+</div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('rol.html');
+
+UI.pie();
+})();
+</script>
+</body></html>

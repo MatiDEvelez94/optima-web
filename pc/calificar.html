@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finalizar evento · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="caja grande" style="max-width:760px"><h1>Calificar</h1><p class="sub" id="sub"></p><hr><div id="vista"></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('calificar.html');
+
+const c = UI.requerir('salon'), $ = UI.esc, v = document.getElementById('vista'), ev = c && await DB.eventoActivoDe(c.id);
+if (c && !ev) location.href = 'index.html';
+if (ev) {
+  document.getElementById('sub').textContent = ev.tipo + ' · ' + DB.Fmt.fechaLarga(ev.fecha);
+  const notas = ev.confirmados.map(() => ({ estrellas: 0, comentario: '' }));
+  v.innerHTML = (ev.confirmados.length
+    ? '<p style="margin-bottom:16px">Califica a cada persona que trabajó en tu evento. Es opcional, pero ayuda a otros salones. Toca la mitad izquierda de una estrella para media estrella.</p>'
+    : '<p class="centro" style="margin-bottom:16px">No confirmaste a nadie para este evento, así que no hay personas para calificar. Igual puedes finalizarlo.</p>') +
+    ev.confirmados.map((p, i) => `<div class="resenia-box"><div class="acciones-fila" style="justify-content:space-between"><div><b>${$(p.nombre)}</b><small style="display:block;color:var(--hint)">${$(p.profesion)}</small></div>
+      <div class="acciones-fila"><div class="stars" data-i="${i}">${[0,1,2,3,4].map(k => `<span class="st" data-k="${k}">★<i>★</i></span>`).join('')}</div><span id="val-${i}" style="min-width:30px;font-weight:700"></span></div></div>
+      <textarea rows="2" maxlength="200" placeholder="Reseña u opinión (opcional)" data-t="${i}"></textarea></div>`).join('') +
+    '<div class="pie"><button class="boton" id="ok" style="min-width:240px">Finalizar y guardar</button><a class="enlace" href="index.html">‹ Cancelar</a></div>';
+  function pintar(i) { const e = notas[i].estrellas; document.querySelectorAll(`.stars[data-i="${i}"] .st`).forEach((s, k) => { s.querySelector('i').style.width = e >= k + 1 ? '100%' : e === k + .5 ? '50%' : '0'; });
+    document.getElementById('val-' + i).textContent = e ? String(e).replace('.', ',') : ''; }
+  document.querySelectorAll('.st').forEach(s => s.onclick = ev2 => { const i = +s.parentElement.dataset.i, k = +s.dataset.k, mitad = ev2.offsetX < s.offsetWidth / 2;
+    const val = k + (mitad ? .5 : 1); notas[i].estrellas = notas[i].estrellas === val ? 0 : val; pintar(i); });
+  document.querySelectorAll('[data-t]').forEach(t => t.oninput = () => { notas[+t.dataset.t].comentario = t.value.trim(); });
+  document.getElementById('ok').onclick = async () => { if (await DB.finalizarEvento(ev.id, notas)) { sessionStorage.setItem('optima_aviso', 'Evento finalizado. Quedó en tu historial'); location.href = 'historial.html'; } else UI.aviso(DB.api.error || 'No se pudo guardar'); };
+}
+UI.pie();
+})();
+</script>
+</body></html>

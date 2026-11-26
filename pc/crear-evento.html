@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crear evento · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="caja grande" style="max-width:800px">
+ <div id="paso1"><h1 id="t1">Crear evento</h1><p class="sub">Paso 1 de 2</p><hr>
+  <div class="errores oculto" id="err1"></div>
+  <form id="f1" novalidate>
+   <div class="fila"><div class="campo"><label>Tipo de evento</label><select id="tipo"><option value="">Elige un tipo</option>
+     <option>Casamiento</option><option>Cumpleaños</option><option>Corporativo</option><option>Egresados</option><option>Otro</option></select></div>
+   <div class="campo" id="otro-box" hidden><label>Escribe el tipo de evento</label><input id="otro" placeholder="ej: bautismo"></div></div>
+   <div class="campo"><label>Fecha</label><input id="fecha" type="date"><div class="nota" id="fecha-txt" style="margin-top:6px"></div></div>
+   <div class="fila"><div class="campo"><label>Hora de inicio</label><input id="inicio" type="time"></div><div class="campo"><label>Hora de fin</label><input id="fin" type="time"></div></div>
+   <div class="nota" id="dur" style="margin:-8px 0 16px"></div>
+   <div class="campo"><label>Cantidad de invitados</label><input id="inv" inputmode="numeric" placeholder="cantidad de personas"></div>
+   <div class="campo"><label>Vestimenta u observaciones (opcional)</label><textarea id="notas" rows="3" placeholder="ej: camisa blanca y pantalón negro"></textarea></div>
+   <div class="pie"><button class="boton" style="min-width:220px" type="submit">Continuar</button><a class="enlace" href="index.html">‹ Cancelar</a></div>
+  </form></div>
+ <div id="paso2" hidden><h1 id="t2">Se busca</h1><p class="sub">Paso 2 de 2</p><hr>
+  <p class="centro" style="margin-bottom:12px">Marca los puestos que necesitas y completa cuántas personas y cuánto pagas por hora.</p>
+  <div class="errores oculto" id="err2"></div>
+  <form id="f2" novalidate><div id="puestos"></div>
+   <div class="cuadro-total"><span>Costo total estimado</span><b id="total">$0</b></div>
+   <div class="pie"><button class="boton" style="min-width:220px" type="submit" id="pub">Publicar evento</button><button class="enlace" type="button" id="atras">‹ Volver</button></div>
+  </form></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('crear-evento.html');
+
+const c = UI.requerir('salon'); const $ = id => document.getElementById(id);
+const editar = new URLSearchParams(location.search).has('editar');
+const activo = c && await DB.eventoActivoDe(c.id);
+if (c) {
+  if (!DB.salonAprobado(c.id)) { location.href = 'index.html'; }
+  else if (activo && !editar) { location.href = 'index.html'; }
+}
+const TIPOS = ['Casamiento', 'Cumpleaños', 'Corporativo', 'Egresados'];
+const PROF = ['Mozo', 'Bachero', 'Cocinero', 'Limpieza', 'Animación', 'Bartender', 'Decorador', 'Otro'];
+let paso1 = null;
+$('fecha').min = DB.Fmt.hoyISO();
+UI.soloNumeros($('inv'), 6);
+function durTxt() {
+  const i = $('inicio').value, f = $('fin').value; if (!i || !f || i === f) { $('dur').textContent = ''; return; }
+  const h = DB.Ev.horas({ inicio: i, fin: f }); const sig = f < i;
+  $('dur').textContent = 'Duración: ' + DB.Fmt.horas(h) + (sig ? ' (termina al día siguiente)' : '');
+}
+['inicio', 'fin'].forEach(k => $(k).oninput = durTxt);
+$('fecha').oninput = () => { $('fecha-txt').textContent = $('fecha').value ? DB.Fmt.fechaLarga($('fecha').value) : ''; };
+$('tipo').onchange = () => { $('otro-box').hidden = $('tipo').value !== 'Otro'; };
+
+// filas de puestos (paso 2)
+function filas(previos) {
+  $('puestos').innerHTML = PROF.map((p, i) => { const pr = previos.find(x => (p === 'Otro' ? !PROF.includes(x.profesion) : x.profesion === p));
+    return `<div class="puesto-form" data-i="${i}"><input type="checkbox" ${pr ? 'checked' : ''}>
+      ${p === 'Otro' ? `<input type="text" class="nombre-otro" placeholder="Nombre del puesto" value="${pr ? UI.esc(pr.profesion) : ''}">` : `<b>${p}</b>`}
+      <input type="number" min="1" class="cant" placeholder="Cantidad" value="${pr ? pr.cantidad : ''}"><input type="number" min="1" class="pago" placeholder="Pago por hora ($)" value="${pr ? pr.pagoHora : ''}">
+      <span class="sub"></span></div>`; }).join('');
+  document.querySelectorAll('.puesto-form').forEach(r => r.addEventListener('input', total));
+  document.querySelectorAll('.puesto-form input[type=checkbox]').forEach(r => r.addEventListener('change', total)); total();
+}
+function leerPuestos(estricto) {
+  const out = [], errs = [];
+  document.querySelectorAll('.puesto-form').forEach(r => {
+    if (!r.querySelector('input[type=checkbox]').checked) return;
+    const i = +r.dataset.i; let nombre = PROF[i];
+    if (nombre === 'Otro') { nombre = r.querySelector('.nombre-otro').value.trim(); if (!nombre && estricto) errs.push('Escribe el nombre del puesto en "Otro"'); }
+    const cant = parseInt(r.querySelector('.cant').value) || 0, pago = parseInt(r.querySelector('.pago').value) || 0;
+    if ((cant < 1 || pago < 1) && estricto && nombre) errs.push(`Completa cantidad y pago por hora de ${nombre}`);
+    out.push({ profesion: nombre, cantidad: cant, pagoHora: pago });
+  }); return { out, errs };
+}
+function total() {
+  const h = paso1 ? DB.Ev.horas(paso1) : 0; let t = 0;
+  document.querySelectorAll('.puesto-form').forEach(r => { const ok = r.querySelector('input[type=checkbox]').checked;
+    const s = ok ? Math.round((parseInt(r.querySelector('.cant').value) || 0) * h * (parseInt(r.querySelector('.pago').value) || 0)) : 0;
+    r.querySelector('.sub').textContent = ok ? 'Subtotal ' + DB.Fmt.dinero(s) : ''; t += s; });
+  $('total').textContent = DB.Fmt.dinero(t);
+}
+
+if (c && activo && editar) {   // completa los campos con los datos actuales
+  $('t1').textContent = 'Editar evento'; $('t2').textContent = 'Editar puestos'; $('pub').textContent = 'Guardar cambios';
+  if (TIPOS.includes(activo.tipo)) $('tipo').value = activo.tipo; else { $('tipo').value = 'Otro'; $('otro').value = activo.tipo; $('otro-box').hidden = false; }
+  $('fecha').value = activo.fecha; $('fecha').min = ''; $('inicio').value = activo.inicio; $('fin').value = activo.fin;
+  $('inv').value = activo.invitados || ''; $('notas').value = activo.notas || ''; $('fecha').oninput(); durTxt();
+}
+$('f1').onsubmit = e => {
+  e.preventDefault(); const er = [];
+  const tipo = $('tipo').value === 'Otro' ? $('otro').value.trim() : $('tipo').value;
+  if (!tipo) er.push($('tipo').value === 'Otro' ? 'Escribe el tipo de evento' : 'Elige el tipo de evento');
+  if (!$('fecha').value) er.push('Elige la fecha del evento');
+  else if ($('fecha').value < DB.Fmt.hoyISO() && !(activo && editar && $('fecha').value === activo.fecha)) er.push('La fecha no puede ser anterior a hoy');
+  if (!$('inicio').value) er.push('Escribe la hora de inicio, por ejemplo 19:00');
+  if (!$('fin').value) er.push('Escribe la hora de fin, por ejemplo 05:00');
+  if ($('inicio').value && $('inicio').value === $('fin').value) er.push('La hora de fin no puede ser igual a la de inicio');
+  if (er.length) return UI.mostrarErrores($('err1'), er);
+  paso1 = { tipo, fecha: $('fecha').value, inicio: $('inicio').value, fin: $('fin').value, invitados: parseInt($('inv').value) || 0, notas: $('notas').value.trim() };
+  filas(activo && editar ? activo.puestos : []); $('paso1').hidden = true; $('paso2').hidden = false; scrollTo(0, 0);
+};
+$('atras').onclick = () => { $('paso2').hidden = true; $('paso1').hidden = false; };
+$('f2').onsubmit = async e => {
+  e.preventDefault(); const { out, errs } = leerPuestos(true);
+  if (!out.length) errs.push('Marca al menos un puesto');
+  if (errs.length) return UI.mostrarErrores($('err2'), errs);
+  const datos = Object.assign({}, paso1, { puestos: out });
+  const r = editar && activo ? await DB.editarEvento(activo.id, datos) : await DB.publicarEvento(c.id, datos);
+  if (!r) return UI.mostrarErrores($('err2'), [DB.api.error || 'No se pudo guardar el evento']);
+  location.href = 'index.html';
+};
+UI.pie();
+})();
+</script>
+</body></html>

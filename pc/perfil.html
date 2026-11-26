@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perfil · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="contenedor"><div id="vista"></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('perfil.html');
+
+const c = UI.requerir('mozo', 'salon', 'admin'), $ = UI.esc, v = document.getElementById('vista');
+if (c) {
+  const s = c.rol === 'salon' ? DB.solicitudDe(c.id) : null, calif = c.rol === 'mozo' ? await DB.calificacionDe(c.id) : null;
+  const dato = (k, val) => `<div class="dato"><b>${k}</b><span>${val}</span></div>`;
+  const rolTxt = { mozo: 'Trabajador', salon: 'Dueño de salón', admin: 'Administrador' }[c.rol];
+  v.innerHTML = `<div class="cabeza"><div class="acciones-fila" style="gap:20px"><div class="avatar-wrap">${UI.avatar(c, 84)}${c.rol !== 'admin' ? '<label class="cam" title="Cambiar foto de perfil"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="fotonueva2" accept="image/*" hidden></label>' : ''}</div><div><h1>${$(c.nombre)} ${$(c.apellido)}</h1><p class="lead" style="margin:0">${rolTxt}${c.rol !== 'admin' ? ` · <label class="enlace" style="cursor:pointer;font-size:14px">${c.foto ? 'Cambiar foto' : 'Subir foto de perfil'}<input type="file" id="fotonueva" accept="image/*" hidden></label>` : ''}</p></div></div>
+    <div class="acciones-fila">${c.rol !== 'admin' ? '<a class="boton chico vacio" href="editar-perfil.html">Editar datos</a><a class="boton chico vacio" href="cambiar-password.html">Cambiar contraseña</a>' : ''}${s ? '<a class="boton chico vacio" href="editar-salon.html">Editar salón</a>' : ''}</div></div>
+   <div class="${s ? 'dos-col' : ''}" style="${s ? '' : 'max-width:720px'}"><div class="panel"><h3>Datos personales</h3>
+    ${dato('CORREO', $(c.correo))}${c.dni ? dato('DNI', $(c.dni)) : ''}${c.telefono ? dato('TELÉFONO', $(c.telefono)) : ''}
+    ${c.rol === 'mozo' ? dato('CALIFICACIÓN', UI.estrellas(calif)) + `<div class="dato"><b>CURRÍCULUM</b><span>${c.cv ? `${$(c.cv.nombre)} <button class="enlace" id="vercv">Ver</button> · ` : 'Sin currículum · '}<label class="enlace" style="cursor:pointer">${c.cv ? 'Cambiar' : 'Subir PDF'}<input type="file" id="cvnuevo" accept="application/pdf" hidden></label></span></div>` : ''}
+   </div>
+   ${s ? `<div class="panel"><h3>${$(s.salonNombre)}</h3><div id="car"></div><div style="margin-top:14px">${dato('ESTADO', `<span class="etiqueta ${s.estado === 'aprobada' ? 'ok' : s.estado === 'rechazada' ? 'mal' : 'pend'}">${s.estado === 'aprobada' ? 'Aprobado' : s.estado === 'rechazada' ? 'Rechazado' : 'En revisión'}</span>`)}${dato('DIRECCIÓN', $(s.direccion))}${dato('CAPACIDAD', $(s.capacidad) + ' personas')}</div></div>` : ''}</div>`;
+  if (s) UI.carrusel(document.getElementById('car'), s.fotos);
+  ['fotonueva', 'fotonueva2'].map(i => document.getElementById(i)).filter(Boolean).forEach(fn => fn.onchange = async () => { if (!fn.files[0]) return; try { if (await DB.actualizarCuenta(c.id, { foto: await UI.leerFoto(fn.files[0], 400) })) location.reload(); else UI.aviso(DB.api.error || 'No se pudo guardar la foto'); } catch (e) { UI.aviso('No se pudo cargar la foto'); } });
+  const ver = document.getElementById('vercv'); if (ver) ver.onclick = () => UI.abrirArchivo(c.cv.datos);
+  const nuevo = document.getElementById('cvnuevo');
+  if (nuevo) nuevo.onchange = () => { const f = nuevo.files[0]; if (!f) return; const r = new FileReader();
+    r.onload = async () => { (await DB.actualizarCuenta(c.id, { cv: { nombre: f.name, datos: r.result } })) ? location.reload() : UI.aviso(DB.api.error || 'No se pudo guardar el archivo'); }; r.readAsDataURL(f); };
+}
+UI.pie();
+})();
+</script>
+</body></html>

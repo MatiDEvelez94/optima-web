@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crear cuenta · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="caja grande"><h1>Crea tu cuenta</h1><hr>
+  <div class="errores oculto" id="err"></div>
+  <form id="f" novalidate>
+    <div class="foto-registro" id="fp"></div>
+    <div class="fila"><div class="campo"><label>Nombre</label><input id="nombre" placeholder="..."></div>
+    <div class="campo"><label>Apellido</label><input id="apellido" placeholder="..."></div></div>
+    <div class="campo"><label>DNI</label><input id="dni" inputmode="numeric" placeholder="7 u 8 números"></div>
+    <div class="campo"><label>Correo electrónico</label><input id="correo" type="email" placeholder="maildeejemplo@gmail.com"></div>
+    <div class="campo"><label>Contraseña</label><input id="pass" type="password" placeholder="mínimo 6 caracteres"></div>
+    <div class="campo"><label>Teléfono</label><div class="telefono"><input value="+54 9" readonly><input id="tel" inputmode="numeric" placeholder="1139373911"></div>
+    <div class="nota" style="margin-top:6px">Código de área + número, sin 0 ni 15 (10 números)</div></div>
+    <div class="campo"><label>Currículum (PDF, opcional)</label><input id="cv" type="file" accept="application/pdf"></div>
+    <div class="pie" style="margin-top:8px"><button class="boton" type="submit" style="min-width:260px">Crear cuenta y buscar trabajo</button>
+    <a class="enlace" href="rol.html">‹ Volver</a></div>
+  </form></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('registro-trabajador.html');
+
+async function validarPersonales(){
+  const e = [], v = DB.Validar, $ = id => document.getElementById(id);
+  if (!$('nombre').value.trim()) e.push('Escribe tu nombre');
+  if (!$('apellido').value.trim()) e.push('Escribe tu apellido');
+  if (!v.dni($('dni').value)) e.push('El DNI debe tener 7 u 8 números');
+  if (!v.correo($('correo').value)) e.push('Escribe un correo válido');
+  else if (await DB.correoExiste($('correo').value)) e.push('Ya existe una cuenta con ese correo');
+  if (!v.password($('pass').value)) e.push('La contraseña debe tener al menos 6 caracteres');
+  if (!v.telefono($('tel').value)) e.push('El teléfono debe tener 10 números (código de área + número, sin 0 ni 15)');
+  return e;
+}
+function datosPersonales(){
+  const $ = id => document.getElementById(id);
+  return { nombre: $('nombre').value.trim(), apellido: $('apellido').value.trim(), dni: $('dni').value,
+           correo: $('correo').value.trim(), password: $('pass').value, telefono: '+54 9 ' + $('tel').value, foto: window.__foto || null };
+}
+UI.selectorFoto(document.getElementById('fp'), d => { window.__foto = d; });
+UI.soloNumeros(document.getElementById('dni'), 8); UI.soloNumeros(document.getElementById('tel'), 10);
+
+document.getElementById('f').onsubmit = async ev => {
+  ev.preventDefault();
+  const e = await validarPersonales();
+  if (e.length) return UI.mostrarErrores(document.getElementById('err'), e);
+  let cv = null; const f = document.getElementById('cv').files[0];
+  if (f) cv = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok({ nombre: f.name, datos: r.result }); r.readAsDataURL(f); });
+  const r = await DB.registrar(Object.assign(datosPersonales(), { rol: 'mozo', cv }));
+  if (!r.ok) return UI.mostrarErrores(document.getElementById('err'), [r.error]);
+  location.href = 'index.html';   // directo a la página, sin pantalla de aprobación
+};
+UI.pie();
+})();
+</script>
+</body></html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detalle del evento · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="contenedor"><div id="vista" class="dos-col"></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('evento.html');
+
+const c = DB.cuentaActual(), ev = await DB.eventoPorId(new URLSearchParams(location.search).get('id')), $ = UI.esc, vista = document.getElementById('vista');
+if (!ev) { vista.innerHTML = '<div><h1>El evento ya no existe</h1><p><a class="enlace" href="index.html">Volver al inicio</a></p></div>'; }
+else {
+  let sel = null; const horas = DB.Ev.horas(ev);
+  let miPost = c && c.rol === 'mozo' ? (await DB.postulacionesDe(c.id)).find(p => p.evento.id === ev.id && p.estado !== 'rechazada') : null;
+  const confirmado = !!miPost && miPost.estado === 'confirmada';
+  // desde "Ver evento" de un evento confirmado no se muestra "Se busca"; desde Eventos activos sí (sin tu propio puesto)
+  const ocultar = confirmado && new URLSearchParams(location.search).has('conf');
+  const abiertos = DB.Ev.abiertos(ev).filter(p => !(confirmado && p.profesion.toLowerCase() === miPost.puesto.toLowerCase()));
+  vista.innerHTML = `<div><div id="car"></div></div>
+   <div><h1 style="margin-bottom:6px">Detalle del evento</h1>
+    <div class="dato"><b>SALÓN</b><span>${$(ev.salon)}</span></div><div class="dato"><b>DIRECCIÓN</b><span>${$(ev.direccion)}</span></div>
+    <div class="dato"><b>FECHA</b><span>${DB.Fmt.fechaLarga(ev.fecha)}</span></div>
+    ${ev.invitados ? `<div class="dato"><b>DIMENSIÓN</b><span>${ev.invitados} personas</span></div>` : ''}
+    <div class="dato"><b>HORARIO</b><span>${DB.Ev.horario(ev)} (${DB.Fmt.horas(horas)})</span></div>
+    ${ev.notas ? `<div class="dato"><b>OBSERVACIONES</b><span>${$(ev.notas)}</span></div>` : ''}
+    ${miPost ? `<div class="dato"><b>TU PUESTO</b><span>${$(miPost.puesto)}</span></div><div class="dato"><b>ESTADO</b><span class="etiqueta ${confirmado ? 'ok' : 'pend'}" style="justify-self:start">${confirmado ? 'Confirmado' : 'Postulación pendiente'}</span></div>` : ''}
+    ${ocultar ? '' : `<h3 style="margin-top:22px">Se busca</h3>
+    <p style="color:var(--hint);font-size:14px">${abiertos.length ? 'Toca un puesto para ver el pago y postularte' : 'Este evento ya está completo'}</p>
+    <div class="puestos-op" id="ops">${abiertos.map(p => `<button class="puesto-op" data-p="${$(p.profesion)}"><span>${$(p.profesion)}</span><span>x${p.cantidad} · ${DB.Fmt.dinero(p.pagoHora)}/h</span></button>`).join('')}</div>
+    <div id="panel"></div><div id="aviso"></div><div id="accion"></div>`}</div>`;
+  UI.carrusel(document.getElementById('car'), ev.fotos);
+  if (!ocultar) {
+  const panel = document.getElementById('panel'), accion = document.getElementById('accion'), aviso = document.getElementById('aviso');
+  async function dibujarAccion() {
+    aviso.innerHTML = ''; accion.innerHTML = '';
+    if (!c) { accion.innerHTML = '<a class="boton ancho" href="rol.html">Crea una cuenta para postularte</a>'; return; }
+    if (c.rol !== 'mozo') return;
+    if (confirmado) {
+      aviso.innerHTML = `<div class="aviso-caja">Ya estás confirmado en este salón como <b>${$(miPost.puesto)}</b>. Solo se puede trabajar de un puesto por salón.</div>`;
+      accion.innerHTML = `<button class="boton ancho" disabled>Ya estás confirmado (${$(miPost.puesto)})</button>`; return; }
+    if (miPost) {
+      aviso.innerHTML = `<div class="aviso-caja">Ya te postulaste a este salón como <b>${$(miPost.puesto)}</b>. Solo se puede elegir un puesto por salón. Si quieres cambiar, cancela esa postulación.<br><button class="enlace" id="cancelar" style="margin-top:6px">Cancelar mi postulación</button></div>`;
+      accion.innerHTML = `<button class="boton ancho" disabled>Postulación enviada (${$(miPost.puesto)})</button>`;
+      document.getElementById('cancelar').onclick = async () => { if (confirm('¿Cancelar tu postulación?')) { await DB.quitarPostulacion(miPost.id); location.reload(); } };
+      return; }
+    const motivo = await DB.motivoBloqueo(c.id, ev);
+    if (motivo) aviso.innerHTML = `<div class="aviso-caja">${$(motivo)}</div>`;
+    accion.innerHTML = `<button class="boton ancho" id="enviar" ${motivo || !sel ? 'disabled' : ''}>Enviar postulación</button>`;
+    const b = document.getElementById('enviar');
+    if (b) b.onclick = async () => { const r = await DB.postular(c.id, ev.id, sel.profesion); if (r.ok) { UI.aviso('Postulación enviada para ' + sel.profesion); setTimeout(() => location.reload(), 700); } else UI.aviso(r.error); };
+  }
+  document.querySelectorAll('.puesto-op').forEach(b => b.onclick = async () => {
+    sel = abiertos.find(p => p.profesion === b.dataset.p);
+    document.querySelectorAll('.puesto-op').forEach(x => x.classList.toggle('on', x === b));
+    panel.innerHTML = `<div class="resumen"><div class="l"><span>Puesto</span><b>${$(sel.profesion)}</b></div><div class="l"><span>Pago por hora</span><b>${DB.Fmt.dinero(sel.pagoHora)}</b></div>
+      <div class="l"><span>Duración</span><b>${DB.Fmt.horas(horas)}</b></div><div class="l"><span>Vacantes</span><b>${sel.cantidad}</b></div>
+      <div class="l" style="border-top:1px solid rgba(255,255,255,.3);margin-top:6px;padding-top:8px"><span>Pago estimado por el evento</span><b>${DB.Fmt.dinero(DB.Ev.pagoEstimado(ev, sel))}</b></div></div>`;
+    await dibujarAccion();
+  });
+  await dibujarAccion();
+  }
+}
+UI.pie();
+})();
+</script>
+</body></html>

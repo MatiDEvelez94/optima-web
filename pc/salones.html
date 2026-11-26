@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salones · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="contenedor"><div id="vista"></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('salones.html');
+
+const c = UI.requerir('admin'), $ = UI.esc, v = document.getElementById('vista');
+if (c) { const l = await DB.salonesActivos();
+  v.innerHTML = `<div class="cabeza"><div><h1>Salones activos</h1><p class="lead" style="margin:0">${l.length} salón${l.length === 1 ? '' : 'es'} aprobado${l.length === 1 ? '' : 's'}</p></div></div>` + (l.length ? l.map(s => `
+   <div class="panel"><div class="acciones-fila" style="gap:20px;align-items:flex-start"><img src="${UI.fotoDe(s)}" alt="" style="width:170px;aspect-ratio:4/3;object-fit:cover;border-radius:10px">
+    <div style="flex:1"><h3 style="margin-bottom:2px">${$(s.salonNombre)}</h3>
+    <div class="dato"><b>DUEÑO</b><span>${$(s.dueno.nombre || '')} ${$(s.dueno.apellido || '')}</span></div>
+    <div class="dato"><b>DIRECCIÓN</b><span>${$(s.direccion)}</span></div><div class="dato"><b>CAPACIDAD</b><span>${$(s.capacidad)} personas</span></div>
+    <div class="dato"><b>EVENTO</b><span>${s.evento ? $(s.evento.tipo) + ' · ' + DB.Fmt.fechaLarga(s.evento.fecha) : 'Sin evento activo'}</span></div></div></div>
+    <div class="detalles" id="d-${s.id}" hidden><h4>Contacto del dueño</h4><div class="dato"><b>CORREO</b><span>${$(s.dueno.correo || '')}</span></div><div class="dato"><b>TELÉFONO</b><span>${$(s.dueno.telefono || '')}</span></div><div class="dato"><b>DNI</b><span>${$(s.dueno.dni || '')}</span></div>
+      <div id="car-${s.id}" style="max-width:520px;margin-top:12px"></div></div>
+    <div class="derecha"><button class="boton chico vacio" data-md="${s.id}">Más detalles</button></div></div>`).join('')
+   : '<div class="panel vacio-evento"><h3>Todavía no hay salones activos</h3><p>Los salones aprobados aparecen acá.</p></div>');
+  v.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { const d = document.getElementById('d-' + b.dataset.md), s = l.find(x => x.id === b.dataset.md);
+    d.hidden = !d.hidden; b.textContent = d.hidden ? 'Más detalles' : 'Menos detalles'; const car = document.getElementById('car-' + s.id); if (!d.hidden && !car.innerHTML) UI.carrusel(car, s.fotos); }); }
+UI.pie();
+})();
+</script>
+</body></html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iniciar sesión · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="caja">
+  <div class="centro"><div class="titulo" style="font-size:54px;letter-spacing:5px">ÓPTIMA</div>
+  <div class="titulo" style="font-size:20px;font-weight:600">Organiza, Crea, Confía</div></div><hr>
+  <div class="errores oculto" id="err"></div>
+  <form id="f" novalidate>
+    <div class="campo"><label>Correo electrónico</label><input id="correo" type="email" placeholder="correo electrónico"></div>
+    <div class="campo"><label>Contraseña</label><input id="pass" type="password" placeholder="contraseña"></div>
+    <button class="boton ancho" type="submit">Iniciar sesión</button>
+  </form>
+  <div class="pie"><a class="enlace" href="recuperar.html" id="rec">Recuperar Contraseña</a><a class="enlace" href="rol.html">Crea una cuenta</a></div>
+</div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('login.html');
+
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const errores = [], correo = correo_.value, pass = pass_.value;
+  if (!DB.Validar.correo(correo)) errores.push('Escribe un correo válido');
+  if (!pass) errores.push('Escribe tu contraseña');
+  if (!errores.length) { const r = await DB.iniciarSesion(correo, pass); if (!r.ok) errores.push(r.error); else return location.href = 'index.html'; }
+  UI.mostrarErrores(document.getElementById('err'), errores);
+};
+const correo_ = document.getElementById('correo'), pass_ = document.getElementById('pass');
+UI.pie();
+})();
+</script>
+</body></html>

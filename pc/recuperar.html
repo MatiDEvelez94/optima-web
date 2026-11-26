@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recuperar contraseña · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="caja"><div id="form"><h1>Recuperar Contraseña</h1><hr><p class="centro" style="margin-bottom:18px">Ingresa tu correo y te enviaremos los pasos para crear una nueva contraseña.</p>
+ <div class="errores oculto" id="err"></div><form id="f" novalidate><div class="campo"><label>Correo electrónico</label><input id="m" type="email" placeholder="correo electrónico"></div>
+ <div class="pie"><button class="boton" style="min-width:200px" type="submit">Enviar</button><a class="enlace" href="login.html">‹ Volver al inicio de sesión</a></div></form></div>
+ <div id="listo" hidden class="centrar-v" style="padding:10px 0"><div class="icono-ok">✉</div><h1>Correo enviado</h1><p style="margin:10px 0 22px">Te enviamos un correo con los pasos para recuperar tu contraseña</p><a class="boton" href="login.html">Volver al inicio de sesión</a></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('recuperar.html');
+
+const $ = id => document.getElementById(id);
+$('f').onsubmit = e => { e.preventDefault(); if (!DB.Validar.correo($('m').value)) return UI.mostrarErrores($('err'), ['Ingresa un correo válido']);
+  $('form').hidden = true; $('listo').hidden = false; };
+UI.pie();
+})();
+</script>
+</body></html>

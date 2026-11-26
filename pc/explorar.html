@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Explorar · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="contenedor"><div id="vista"></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('explorar.html');
+
+const c = UI.requerir('salon');
+if (c) { const ev = await DB.eventosActivos(c.id);
+  const n = ev.length;
+  document.getElementById('vista').innerHTML = `<div class="cabeza"><div><h1>Eventos activos de otros salones</h1>
+    <p class="lead" style="margin:0">Mira qué eventos están publicando otros salones, qué puestos buscan y cuánto pagan por hora.</p>
+    <p class="nota" style="margin-top:6px">${n === 0 ? 'Por ahora no hay eventos activos' : n === 1 ? '1 evento activo' : n + ' eventos activos'}</p></div></div>
+   ${n ? `<div class="grilla" style="padding-bottom:50px">${ev.map(UI.tarjetaEvento).join('')}</div>`
+       : `<p class="lead" style="padding:30px 0 60px">Cuando otros salones publiquen eventos, vas a verlos acá.</p>`}`; }
+UI.pie();
+})();
+</script>
+</body></html>

@@ -1,0 +1,12 @@
+# Secretos y datos propios
+servidor/config.py
+servidor/uploads/
+
+# Archivos que genera Python
+__pycache__/
+*.pyc
+
+# Windows / editor
+.DS_Store
+Thumbs.db
+.vscode/

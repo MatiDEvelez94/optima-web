@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inscribir salón · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="caja grande">
+  <div id="paso1"><h1>Tus datos</h1><p class="sub">Paso 1 de 2 · Datos del dueño</p><hr>
+    <div class="errores oculto" id="err1"></div><form id="f1" novalidate>
+    <div class="foto-registro" id="fp"></div>
+    <div class="fila"><div class="campo"><label>Nombre</label><input id="nombre" placeholder="..."></div>
+    <div class="campo"><label>Apellido</label><input id="apellido" placeholder="..."></div></div>
+    <div class="campo"><label>DNI</label><input id="dni" inputmode="numeric" placeholder="7 u 8 números"></div>
+    <div class="campo"><label>Correo electrónico</label><input id="correo" type="email" placeholder="maildeejemplo@gmail.com"></div>
+    <div class="campo"><label>Contraseña</label><input id="pass" type="password" placeholder="mínimo 6 caracteres"></div>
+    <div class="campo"><label>Teléfono</label><div class="telefono"><input value="+54 9" readonly><input id="tel" inputmode="numeric" placeholder="1139373911"></div>
+    <div class="nota" style="margin-top:6px">Código de área + número, sin 0 ni 15 (10 números)</div></div>
+    <div class="pie" style="margin-top:8px"><button class="boton" type="submit" style="min-width:220px">Continuar</button><a class="enlace" href="rol.html">‹ Volver</a></div></form></div>
+  <div id="paso2" hidden><h1>Datos del Salón</h1><p class="sub">Paso 2 de 2</p><hr>
+    <div class="errores oculto" id="err2"></div><form id="f2" novalidate>
+    <div class="campo"><label>Nombre del Salón</label><input id="snombre" placeholder="texto"></div>
+    <div class="campo"><label>Dirección</label><input id="sdir" placeholder="calle, número, ciudad"></div>
+    <div style="text-align:right;margin:-8px 0 18px"><button type="button" class="boton vacio" id="maps">Ver en Google Maps</button></div>
+    <div class="campo"><label>Capacidad</label><input id="scap" inputmode="numeric" placeholder="cantidad de personas"></div>
+    <div class="campo"><label>Fotos del salón (la ★ marca la portada, máximo 10)</label><div class="fotos" id="fotos"></div></div>
+    <div class="pie"><button class="boton" type="submit" style="min-width:220px">Enviar solicitud</button>
+    <button class="enlace" type="button" id="atras">‹ Volver</button></div></form></div>
+</div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('registro-salon.html');
+
+async function validarPersonales(){
+  const e = [], v = DB.Validar, $ = id => document.getElementById(id);
+  if (!$('nombre').value.trim()) e.push('Escribe tu nombre');
+  if (!$('apellido').value.trim()) e.push('Escribe tu apellido');
+  if (!v.dni($('dni').value)) e.push('El DNI debe tener 7 u 8 números');
+  if (!v.correo($('correo').value)) e.push('Escribe un correo válido');
+  else if (await DB.correoExiste($('correo').value)) e.push('Ya existe una cuenta con ese correo');
+  if (!v.password($('pass').value)) e.push('La contraseña debe tener al menos 6 caracteres');
+  if (!v.telefono($('tel').value)) e.push('El teléfono debe tener 10 números (código de área + número, sin 0 ni 15)');
+  return e;
+}
+function datosPersonales(){
+  const $ = id => document.getElementById(id);
+  return { nombre: $('nombre').value.trim(), apellido: $('apellido').value.trim(), dni: $('dni').value,
+           correo: $('correo').value.trim(), password: $('pass').value, telefono: '+54 9 ' + $('tel').value, foto: window.__foto || null };
+}
+UI.selectorFoto(document.getElementById('fp'), d => { window.__foto = d; });
+UI.soloNumeros(document.getElementById('dni'), 8); UI.soloNumeros(document.getElementById('tel'), 10);
+
+let personales = null; const fotos = [];
+const $ = id => document.getElementById(id);
+UI.soloNumeros($('scap'), 6); UI.grillaFotos($('fotos'), fotos);
+$('f1').onsubmit = async ev => {
+  ev.preventDefault(); const e = await validarPersonales();
+  if (e.length) return UI.mostrarErrores($('err1'), e);
+  personales = datosPersonales(); $('paso1').hidden = true; $('paso2').hidden = false; scrollTo(0, 0);
+};
+$('atras').onclick = () => { $('paso2').hidden = true; $('paso1').hidden = false; };
+$('maps').onclick = () => {
+  const d = $('sdir').value.trim(); if (!d) return UI.aviso('Escribe la dirección primero');
+  window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d), '_blank');
+};
+$('f2').onsubmit = async ev => {
+  ev.preventDefault(); const e = [];
+  if (!$('snombre').value.trim()) e.push('Escribe el nombre del salón');
+  if ($('sdir').value.trim().length < 5) e.push('Escribe la dirección completa (calle, número y ciudad)');
+  if ((parseInt($('scap').value) || 0) < 1) e.push('La capacidad tiene que ser mayor a 0');
+  if (!fotos.length) e.push('Agrega al menos una foto del salón');
+  if (e.length) return UI.mostrarErrores($('err2'), e);
+  const r = await DB.registrar(Object.assign({}, personales, { rol: 'salon', salon: { salonNombre: $('snombre').value.trim(), direccion: $('sdir').value.trim(),
+                                              capacidad: $('scap').value, fotos: fotos.slice() } }));
+  if (!r.ok) return UI.mostrarErrores($('err2'), [r.error]);
+  location.href = 'solicitud-enviada.html';
+};
+UI.pie();
+})();
+</script>
+</body></html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editar datos · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="caja"><h1>Editar datos</h1><hr><div class="errores oculto" id="err"></div>
+ <form id="f" novalidate>
+  <div class="campo"><label>Nombre</label><input id="nombre"></div><div class="campo"><label>Apellido</label><input id="apellido"></div>
+  <div class="campo"><label>Teléfono</label><div class="telefono"><input value="+54 9" readonly><input id="tel" inputmode="numeric"></div></div>
+  <p class="nota">El correo y el DNI no se pueden cambiar.</p>
+  <div class="pie"><button class="boton" style="min-width:200px" type="submit">Guardar</button><a class="enlace" href="perfil.html">‹ Cancelar</a></div></form></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('editar-perfil.html');
+
+const c = UI.requerir('mozo', 'salon'), $ = id => document.getElementById(id);
+if (c) {
+  UI.soloNumeros($('tel'), 10);
+  $('nombre').value = c.nombre; $('apellido').value = c.apellido; $('tel').value = c.telefono.replace(/\D/g, '').slice(-10);
+  $('f').onsubmit = async e => { e.preventDefault(); const er = [];
+    if (!$('nombre').value.trim()) er.push('Escribe tu nombre'); if (!$('apellido').value.trim()) er.push('Escribe tu apellido');
+    if (!DB.Validar.telefono($('tel').value)) er.push('El teléfono debe tener 10 números (código de área + número, sin 0 ni 15)');
+    if (er.length) return UI.mostrarErrores($('err'), er);
+    if (!await DB.actualizarCuenta(c.id, { nombre: $('nombre').value.trim(), apellido: $('apellido').value.trim(), telefono: '+54 9 ' + $('tel').value })) return UI.mostrarErrores($('err'), [DB.api.error]);
+    location.href = 'perfil.html'; };
+}
+UI.pie();
+})();
+</script>
+</body></html>

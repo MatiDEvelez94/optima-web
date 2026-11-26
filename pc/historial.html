@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historial · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div class="contenedor"><div id="vista"></div></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('historial.html');
+
+const c = UI.requerir('mozo', 'salon'), $ = UI.esc, v = document.getElementById('vista');
+const dato = (k, val) => `<div class="dato"><b>${k}</b><span>${val}</span></div>`;
+const est = e => e > 0 ? '★ ' + String(e).replace('.', ',') : 'Sin calificar';
+if (c && c.rol === 'mozo') {
+  const t = await DB.trabajosDe(c.id);
+  v.innerHTML = `<div class="cabeza"><div><h1>Historial</h1><p class="lead" style="margin:0">Los eventos en los que ya trabajaste</p></div></div>` + (t.length ? t.map(x => {
+    const pago = Math.round(x.pagoHora * x.horas);
+    return `<div class="panel"><div class="acciones-fila" style="justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0">${$(x.salon)}</h3>
+      <small style="color:var(--hint)">${$(x.tipo)} · ${DB.Fmt.fechaLarga(x.fecha)}</small></div>
+      <div style="text-align:right"><b style="font-size:20px;color:var(--azul)">${DB.Fmt.dinero(pago)}</b><small style="display:block;color:var(--hint)">Trabajaste de ${$(x.puesto)}</small></div></div>
+      <p style="margin-top:8px"><b>Calificación:</b> ${est(x.estrellas)}</p>
+      <div class="detalles" id="d-${x.id}" hidden>${dato('HORARIO', x.inicio + 'hs - ' + x.fin + 'hs (' + DB.Fmt.horas(x.horas) + ')')}${dato('DIRECCIÓN', $(x.direccion))}${dato('PAGO POR HORA', DB.Fmt.dinero(x.pagoHora))}${dato('RESEÑA', x.comentario ? '<span class="cita">“' + $(x.comentario) + '”</span>' : 'Sin reseña')}</div>
+      <div class="derecha"><button class="boton chico vacio" data-md="${x.id}">Más detalles</button></div></div>`; }).join('')
+    : '<div class="panel vacio-evento"><h3>Todavía no tienes trabajos realizados</h3><p>Cuando un salón finalice un evento en el que participaste, aparece acá.</p></div>');
+} else if (c) {
+  const h = await DB.historialDe(c.id);
+  v.innerHTML = `<div class="cabeza"><div><h1>Historial de eventos</h1><p class="lead" style="margin:0">Los eventos que ya finalizaste</p></div></div>` + (h.length ? h.map(x => `<div class="panel">
+    <div class="acciones-fila" style="justify-content:space-between"><div><h3 style="margin:0">${$(x.tipo)} · ${DB.Fmt.fechaLarga(x.fecha)}</h3><small style="color:var(--hint)">${$(x.salon)} · ${$(x.horario)}</small></div><span class="etiqueta ok">FINALIZADO</span></div>
+    <p style="margin:10px 0 4px"><b>Costo del evento:</b> ${DB.Fmt.dinero(x.costoTotal)}</p>
+    <h4 style="font-family:'Cormorant Garamond',serif;color:var(--azul);font-size:22px;margin-top:12px">Personas que trabajaron</h4>
+    ${x.personas.length ? x.personas.map(p => `<div class="fila-persona"><div><b>${$(p.nombre)}</b> · ${$(p.profesion)}${p.comentario ? `<small class="cita">“${$(p.comentario)}”</small>` : ''}</div><span>${est(p.estrellas)}</span></div>`).join('') : '<p class="vacio-msg">Nadie fue confirmado</p>'}</div>`).join('')
+    : '<div class="panel vacio-evento"><h3>Todavía no finalizaste ningún evento</h3><p>Los eventos que finalices quedan guardados acá.</p></div>');
+}
+v.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { const d = document.getElementById('d-' + b.dataset.md); d.hidden = !d.hidden; b.textContent = d.hidden ? 'Más detalles' : 'Menos detalles'; });
+UI.pie();
+})();
+</script>
+</body></html>

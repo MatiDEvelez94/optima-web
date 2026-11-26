@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editar salón · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="caja grande"><h1>Editar salón</h1><hr><div class="errores oculto" id="err"></div>
+ <form id="f" novalidate>
+  <div class="campo"><label>Nombre del Salón</label><input id="nombre"></div><div class="campo"><label>Dirección</label><input id="dir"></div>
+  <div class="campo"><label>Capacidad</label><input id="cap" inputmode="numeric" placeholder="cantidad de personas"></div>
+  <div class="campo"><label>Fotos (la ★ marca la portada, máximo 10)</label><div class="fotos" id="fotos"></div></div>
+  <div class="pie"><button class="boton" style="min-width:200px" type="submit">Guardar</button><a class="enlace" href="perfil.html">‹ Cancelar</a></div></form></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('editar-salon.html');
+
+const c = UI.requerir('salon'), $ = id => document.getElementById(id), s = c && DB.solicitudDe(c.id), fotos = s ? s.fotos.slice() : [];
+if (s) {
+  UI.soloNumeros($('cap'), 6); $('nombre').value = s.salonNombre; $('dir').value = s.direccion; $('cap').value = s.capacidad; UI.grillaFotos($('fotos'), fotos);
+  $('f').onsubmit = async e => { e.preventDefault(); const er = [];
+    if (!$('nombre').value.trim()) er.push('Escribe el nombre del salón'); if (!$('dir').value.trim()) er.push('Escribe la dirección');
+    if ((parseInt($('cap').value) || 0) < 1) er.push('Escribe la capacidad (cantidad de personas)'); if (!fotos.length) er.push('Agrega al menos una foto del salón');
+    if (er.length) return UI.mostrarErrores($('err'), er);
+    const ok = await DB.actualizarSolicitud(c.id, { salonNombre: $('nombre').value.trim(), direccion: $('dir').value.trim(), capacidad: $('cap').value, fotos, estado: s.estado === 'rechazada' ? 'pendiente' : s.estado });
+    if (!ok) return UI.mostrarErrores($('err'), [DB.api.error || 'No se pudo guardar']);
+    location.href = 'perfil.html'; };
+}
+UI.pie();
+})();
+</script>
+</body></html>

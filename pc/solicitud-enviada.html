@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solicitud enviada · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+
+<div class="contenedor centrar-v"><div class="icono-ok">✓</div><h1>Solicitud enviada</h1>
+  <p style="max-width:460px;margin:12px 0 26px;color:var(--azul)">El administrador va a revisar tu salón. Cuando lo apruebe podrás publicar eventos.</p>
+  <a class="boton" href="index.html">Ir al inicio</a></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('solicitud-enviada.html');
+
+UI.pie();
+})();
+</script>
+</body></html>

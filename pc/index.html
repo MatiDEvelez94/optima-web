@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inicio · ÓPTIMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<main>
+<div id="vista"></div>
+</main>
+<script src="js/db.js"></script><script src="js/ui.js"></script>
+<script>
+(async () => {
+await DB.iniciar();
+UI.navbar('index.html');
+
+const c = DB.cuentaActual(), v = document.getElementById('vista'), $ = UI.esc;
+const grillaEventos = async () => { const ev = await DB.eventosActivos();
+  return `<section class="seccion"><div class="contenedor"><h2>Eventos activos</h2>
+  <p class="lead">Salones que buscan personal ahora mismo</p>
+  <div class="grilla">${ev.length ? ev.map(UI.tarjetaEvento).join('') : '<p class="vacio-msg">No hay eventos activos por ahora</p>'}</div></div></section>`; };
+
+/* ---------- invitado ---------- */
+if (!c) {
+  v.innerHTML = `<section class="hero"><div class="contenedor">
+      <div class="logo">ÓPTIMA</div><div class="tagline">Organiza, Crea, Confía</div>
+      <div class="acciones"><a class="boton" href="rol.html">Crear cuenta</a><a class="boton vacio" href="login.html">Iniciar sesión</a></div></div></section>
+    <div class="contenedor"><div class="invita"><div><h3>¿Quieres participar?</h3>
+      <p>Súmate como trabajador de eventos o inscribe tu salón.</p></div>
+      <a class="boton" href="rol.html">Quiero participar</a></div></div>` + await grillaEventos();
+
+/* ---------- trabajador ---------- */
+} else if (c.rol === 'mozo') {
+  const mias = await DB.postulacionesDe(c.id), avisos = await DB.avisosDe(c.id);
+  const conf = mias.filter(p => p.estado === 'confirmada'), otras = mias.filter(p => p.estado !== 'confirmada');
+  const fila = p => `<div class="fila-persona"><div><b>${$(p.evento.salon)}</b> · ${$(p.puesto)}
+      <small>${DB.Fmt.fechaLarga(p.evento.fecha)} · ${DB.Ev.horario(p.evento)} · ${DB.Fmt.dinero(DB.Ev.pagoEstimado(p.evento, p.evento.puestos.find(x => x.profesion.toLowerCase() === p.puesto.toLowerCase()) || { pagoHora: 0 }))} estimados</small></div>
+      <div class="acciones-fila"><span class="etiqueta ${p.estado === 'confirmada' ? 'ok' : p.estado === 'rechazada' ? 'mal' : 'pend'}">${p.estado === 'confirmada' ? 'Confirmado' : p.estado === 'rechazada' ? 'No seleccionado' : 'Pendiente'}</span>
+      <a class="boton chico vacio" href="evento.html?id=${p.evento.id}${p.estado === 'confirmada' ? '&conf=1' : ''}">Ver evento</a>
+      ${p.estado === 'confirmada' ? '' : `<button class="boton chico peligro" data-q="${p.id}">${p.estado === 'pendiente' ? 'Cancelar' : 'Quitar'}</button>`}</div></div>`;
+  v.innerHTML = `<div class="contenedor"><div class="cabeza"><div><h1>Hola, ${$(c.nombre)}</h1><p class="lead" style="margin:0">Elige un evento y postúlate al puesto que quieras.</p></div></div>
+    ${avisos.map(a => `<div class="aviso-caja"><b>${$(a.titulo)}</b><br>${$(a.detalle)}<br><button class="enlace" data-av="${a.id}" style="margin-top:6px">Entendido</button></div>`).join('')}
+    ${conf.length ? `<div class="panel"><h3>Tus eventos confirmados</h3>${conf.map(fila).join('')}</div>` : ''}
+    ${otras.length ? `<div class="panel"><h3>Tus postulaciones</h3>${otras.map(fila).join('')}</div>` : ''}</div>` + await grillaEventos();
+  v.querySelectorAll('[data-av]').forEach(b => b.onclick = async () => { await DB.quitarAviso(b.dataset.av); location.reload(); });
+  v.querySelectorAll('[data-q]').forEach(b => b.onclick = async () => { if (confirm('¿Quitar esta postulación?')) { await DB.quitarPostulacion(b.dataset.q); location.reload(); } });
+
+/* ---------- dueño de salón ---------- */
+} else if (c.rol === 'salon') {
+  const s = DB.solicitudDe(c.id), ev = await DB.eventoActivoDe(c.id);
+  if (s && s.estado === 'aprobada' && !s.avisoVisto) UI.modal('¡Tu salón fue aceptado!', 'Ya puedes crear eventos y empezar a recibir postulaciones.', 'Entendido', () => DB.actualizarSolicitud(c.id, { avisoVisto: true }));
+  if (s && s.estado === 'rechazada' && !s.rechazoVisto) UI.modal('Tu solicitud no fue aprobada', 'Puedes corregir los datos del salón desde tu perfil y volver a enviarla.', 'Entendido', () => DB.actualizarSolicitud(c.id, { rechazoVisto: true }));
+  let h = `<div class="contenedor"><div class="cabeza"><div><h1>${$(s ? s.salonNombre : 'Tu salón')}</h1><p class="lead" style="margin:0">Hola, ${$(c.nombre)}</p></div></div>`;
+  if (!s || s.estado === 'pendiente') {
+    h += `<div class="panel vacio-evento"><h3>Tu salón está en revisión</h3><p>El administrador está revisando los datos. Cuando lo apruebe vas a poder publicar eventos.</p></div>`;
+  } else if (s.estado === 'rechazada') {
+    h += `<div class="panel vacio-evento"><h3>Tu solicitud no fue aprobada</h3><p>Puedes corregir los datos del salón y volver a intentarlo desde Perfil.</p></div>`;
+  } else if (!ev) {
+    h += `<div class="panel vacio-evento"><h3>Todavía no publicaste ningún evento</h3><p style="margin-bottom:18px">Publica un evento y empieza a recibir postulaciones.</p><a class="boton" href="crear-evento.html">Crear evento</a></div>`;
+  } else {
+    const posts = await DB.postulacionesDeEvento(ev.id), pend = posts.filter(p => p.estado === 'pendiente');
+    h += `<div class="panel"><div class="acciones-fila" style="justify-content:space-between;margin-bottom:6px">
+        <h3 style="margin:0">${$(ev.tipo)} · ${DB.Fmt.fechaLarga(ev.fecha)}</h3>
+        <div class="acciones-fila"><a class="boton chico vacio" href="evento.html?id=${ev.id}">Ver como lo ve el trabajador</a><a class="boton chico vacio" href="crear-evento.html?editar=1">Editar</a><button class="boton chico" id="fin">Finalizar evento</button><button class="boton chico peligro" id="del">Eliminar evento</button></div></div>
+      <p style="color:var(--hint);margin-bottom:12px">${DB.Ev.horario(ev)} (${DB.Fmt.horas(DB.Ev.horas(ev))})${ev.invitados ? ' · ' + ev.invitados + ' invitados' : ''}${ev.notas ? ' · ' + $(ev.notas) : ''}</p>
+      <table class="tabla"><tr><th>PUESTO</th><th>PEDIDOS</th><th>CONFIRMADOS</th><th>PAGO POR HORA</th></tr>
+      ${ev.puestos.map(p => `<tr><td>${$(p.profesion)}</td><td>${p.cantidad}</td><td>${DB.Ev.confirmadosDe(ev, p.profesion)}</td><td>${DB.Fmt.dinero(p.pagoHora)}</td></tr>`).join('')}</table>
+      <p style="margin-top:12px"><b>Costo total estimado:</b> ${DB.Fmt.dinero(DB.Ev.costoTotal(ev))}</p></div>
+      <div class="panel"><h3>Confirmados (${ev.confirmados.length})</h3>
+      ${ev.confirmados.length ? ev.confirmados.map(x => `<div class="fila-persona"><div><b>${$(x.nombre)}</b><small>${$(x.profesion)}</small></div></div>`).join('') : '<p class="vacio-msg">Todavía no confirmaste a nadie</p>'}</div>
+      <div class="panel"><h3>Postulantes (${pend.length})</h3>
+      ${pend.length ? pend.map(p => `<div class="fila-persona" style="display:block"><div class="acciones-fila" style="justify-content:space-between">
+        <div class="acciones-fila" style="gap:14px">${UI.avatar(p.mozo, 44)}<div><b>${$(p.mozo.nombre)} ${$(p.mozo.apellido)}</b> · ${$(p.puesto)}<small>${UI.estrellas(p.mozo.calificacion)}</small></div></div>
+        <div class="acciones-fila"><button class="boton chico vacio" data-md="${p.id}">Más detalles</button>
+        <button class="boton chico peligro" data-no="${p.id}">Rechazar</button><button class="boton chico" data-si="${p.id}">Confirmar</button></div></div>
+        <div class="detalles" id="det-${p.id}" hidden><div class="persona-det">${UI.avatar(p.mozo, 96)}<div style="flex:1">
+          <div class="dato"><b>NOMBRE Y APELLIDO</b><span>${$(p.mozo.nombre)} ${$(p.mozo.apellido)}</span></div>
+          <div class="dato"><b>PROFESIÓN</b><span>${$(p.puesto)}</span></div>
+          <div class="dato"><b>CALIFICACIÓN</b><span>${UI.estrellas(p.mozo.calificacion)}</span></div>
+          <div class="dato"><b>CURRÍCULUM</b><span>${p.mozo.cv ? `<button class="enlace" data-cv="${p.id}">Ver CV</button>` : 'Sin currículum'}</span></div>
+          <div class="acciones-fila" style="margin-top:12px"><button class="boton chico" data-wa="${p.id}">Contactar por WhatsApp</button></div></div></div></div></div>`).join('')
+        : '<p class="vacio-msg">Todavía no hay postulaciones nuevas</p>'}</div>`;
+    setTimeout(() => {
+      document.getElementById('fin').onclick = () => { if (confirm('Vas a dar por terminado el evento. Después puedes calificar a las personas que trabajaron. ¿Continuar?')) location.href = 'calificar.html'; };
+      document.getElementById('del').onclick = () => { if (confirm(ev.confirmados.length ? `Hay ${ev.confirmados.length} persona(s) confirmada(s). Si eliminas el evento se les avisa que se canceló. Si el evento ya se hizo, usa "Finalizar evento". ¿Eliminar igual?` : 'Se va a borrar tu evento y las postulaciones recibidas. ¿Eliminar?')) { DB.eliminarEvento(ev.id).then(() => location.reload()); } };
+      const por = id => posts.find(p => p.id === id);
+      document.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => UI.abrirArchivo(por(b.dataset.cv).mozo.cv.datos));
+      document.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { const det = document.getElementById('det-' + b.dataset.md); det.hidden = !det.hidden; b.textContent = det.hidden ? 'Más detalles' : 'Menos detalles'; });
+      document.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { await DB.rechazarPostulacion(b.dataset.no, ev.id); location.reload(); });
+      document.querySelectorAll('[data-si]').forEach(b => b.onclick = async () => { const r = await DB.confirmarPostulacion(b.dataset.si, ev.id); if (r.ok) location.reload(); else UI.aviso(r.error); });
+      document.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => { const p = por(b.dataset.wa);
+        UI.whatsapp(p.mozo.telefono, `Hola ${DB.Fmt.mayusc(p.mozo.nombre.split(' ')[0])}! Te escribo de ${DB.Fmt.mayusc(ev.salon)} por Óptima. Vimos tu postulación como ${p.puesto} para el evento del ${DB.Fmt.fechaLarga(ev.fecha)} en el horario de ${DB.Ev.horario(ev)}. El evento es en ${ev.direccion}. ¿Seguís disponible?`); });
+    });
+  }
+  v.innerHTML = h + '</div>';
+
+/* ---------- administrador ---------- */
+} else {
+  const pend = (await DB.solicitudes()).filter(s => s.estado === 'pendiente');
+  const dato = (k, val) => `<div class="dato"><b>${k}</b><span>${val}</span></div>`;
+  v.innerHTML = `<div class="contenedor"><div class="cabeza"><div><h1>Solicitudes de salones</h1><p class="lead" style="margin:0">${pend.length} pendiente${pend.length === 1 ? '' : 's'} de revisión</p></div></div>
+  ${pend.length ? pend.map(s => { const d = s.dueno || {};
+    return `<div class="panel"><div class="acciones-fila" style="justify-content:space-between">
+      <div><h3 style="margin:0">${$(s.salonNombre)}</h3><small style="color:var(--hint)">Dueño: ${$(d.nombre || '')} ${$(d.apellido || '')} · ${new Date(s.fecha).toLocaleDateString('es-AR')}</small></div>
+      <div class="acciones-fila"><button class="boton chico peligro" data-re="${s.id}">Rechazar</button><button class="boton chico" data-ap="${s.id}">Aprobar salón</button></div></div>
+      <div class="detalles" id="det-${s.id}" hidden>
+        <h4>Datos del dueño</h4>${dato('NOMBRE', $(d.nombre || ''))}${dato('APELLIDO', $(d.apellido || ''))}${dato('DNI', $(d.dni || ''))}${dato('CORREO', $(d.correo || ''))}${dato('TELÉFONO', $(d.telefono || ''))}
+        <h4>Datos del salón</h4>${dato('NOMBRE', $(s.salonNombre))}${dato('DIRECCIÓN', $(s.direccion))}${dato('CAPACIDAD', $(s.capacidad) + ' personas')}
+        <div id="car-${s.id}" style="max-width:520px;margin-top:12px"></div></div>
+      <div class="derecha"><button class="boton chico vacio" data-md="${s.id}">Más detalles</button></div></div>`; }).join('')
+   : '<div class="panel vacio-evento"><p>No hay solicitudes pendientes.</p></div>'}</div>`;
+  v.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { const det = document.getElementById('det-' + b.dataset.md), s = pend.find(x => x.id === b.dataset.md);
+    det.hidden = !det.hidden; b.textContent = det.hidden ? 'Más detalles' : 'Menos detalles';
+    const car = document.getElementById('car-' + s.id); if (!det.hidden && !car.innerHTML) UI.carrusel(car, s.fotos); });
+  v.querySelectorAll('[data-ap]').forEach(b => b.onclick = async () => { await DB.resolverSolicitud(b.dataset.ap, 'aprobada'); location.reload(); });
+  v.querySelectorAll('[data-re]').forEach(b => b.onclick = () => { if (confirm('¿Rechazar esta solicitud?')) { DB.resolverSolicitud(b.dataset.re, 'rechazada').then(() => location.reload()); } });
+}
+UI.pie();
+})();
+</script>
+</body></html>
